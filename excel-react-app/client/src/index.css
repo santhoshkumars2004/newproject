@@ -1,0 +1,42 @@
+:root {
+  --brand-green: #99F972;
+  --brand-green-dark: #66cc52;
+  --brand-bg: #FFFFFF;
+  --brand-text: #222222;
+  --brand-muted: #6b7280;
+  --brand-border: rgba(153, 249, 114, 0.5);
+  --brand-shadow: 0 8px 30px rgba(153, 249, 114, 0.25);
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--brand-bg);
+  color: var(--brand-text);
+}
+
+/* Global utility classes to standardize brand color usage */
+.brand-btn {
+  background: var(--brand-green);
+  color: #000;
+  border: 2px solid var(--brand-green);
+  border-radius: 10px;
+  box-shadow: var(--brand-shadow);
+}
+.brand-btn:hover {
+  background: #fff;
+  color: var(--brand-green);
+}
+.brand-chip { background: var(--brand-green); color: #000; }
+.brand-accent { color: var(--brand-green); }
+.brand-border { border-color: var(--brand-green) !important; }
+.brand-left-accent { border-left: 4px solid var(--brand-green) !important; }
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}

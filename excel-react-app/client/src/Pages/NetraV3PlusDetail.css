@@ -1,0 +1,33 @@
+/* Netra V3+ Detail Page Styles */
+.netra-detail-container { min-height: 100vh; background: #FFFFFF; color: #333; }
+.netra-detail-header { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); padding: 20px 0; box-shadow: 0 2px 20px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+.header-content { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 30px; }
+.back-btn { background: linear-gradient(135deg, #99F972 0%, #66cc52 100%); color: #000; border: none; padding: 12px 20px; border-radius: 25px; cursor: pointer; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(153,249,114,0.3); }
+.back-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(153,249,114,0.4); }
+.header-title h1 { margin: 0; font-size: 2.5rem; font-weight: 700; background: linear-gradient(135deg, #99F972 0%, #66cc52 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.header-title p { margin: 5px 0 0 0; color: #666; font-size: 1.1rem; }
+.netra-detail-main { max-width: 1200px; margin: 0 auto; padding: 40px 20px; display: grid; gap: 30px; }
+.summary-card, .netra-data-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 30px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.2); transition: transform 0.3s ease, box-shadow 0.3s ease; }
+.summary-card:hover, .netra-data-card:hover { transform: translateY(-5px); box-shadow: 0 12px 40px rgba(0,0,0,0.15); }
+.summary-header, .data-header { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 2px solid #f0f0f0; }
+.summary-icon, .data-icon { font-size: 24px; color: #99F972; background: linear-gradient(135deg, #99F972 0%, #66cc52 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.data-header h2 { margin: 0; font-size: 1.8rem; font-weight: 600; color: #333; flex: 1; }
+.field-count { background: linear-gradient(135deg, #99F972 0%, #66cc52 100%); color: #000; padding: 8px 16px; border-radius: 20px; font-size: .9rem; font-weight: 600; }
+.data-content { display: grid; gap: 15px; margin-bottom: 25px; }
+.data-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: #f8f9ff; border-radius: 12px; border-left: 4px solid #99F972; transition: all 0.3s ease; }
+.data-item:hover { background: #f0f2ff; transform: translateX(5px); }
+.field-label { font-weight: 600; color: #555; font-size: 1rem; flex: 1; }
+.field-value { font-weight: 500; color: #333; font-size: 1rem; max-width: 300px; text-align: right; word-wrap: break-word; background: #fff; padding: 8px 12px; border-radius: 8px; border: 1px solid #e0e0e0; }
+.summary-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.stat-item { text-align: center; padding: 20px; background: #f8f9ff; border-radius: 12px; border: 2px solid #e0e0e0; transition: all 0.3s ease; }
+.stat-item:hover { border-color: #667eea; transform: translateY(-2px); }
+.stat-number { display: block; font-size: 2.5rem; font-weight: 700; color: #667eea; margin-bottom: 8px; }
+.stat-label { font-size: 1rem; color: #666; font-weight: 500; }
+.netra-detail-footer { text-align: center; padding: 30px 20px; background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); color: #666; font-size: .9rem; }
+.netra-detail-loading, .netra-detail-error { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; text-align: center; }
+.loading-spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid #fff; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+@keyframes spin { 0% { transform: rotate(0deg);} 100% { transform: rotate(360deg);} }
+.error-icon { font-size: 4rem; color: #ff6b6b; margin-bottom: 20px; }
+.no-switch-data { text-align: center; padding: 40px; background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+.no-data-icon { font-size: 4rem; color: #ff6b6b; margin-bottom: 20px; }
+.no-data { text-align: center; color: #666; font-style: italic; padding: 20px; }

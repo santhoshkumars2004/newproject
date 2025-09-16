@@ -1,0 +1,33 @@
+/* Q4i Detail Page Styles */
+.q4i-detail-container { min-height: 100vh; background: #FFFFFF; color: #333; }
+.q4i-detail-header { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); padding: 8px 0; box-shadow: 0 1px 8px rgba(0,0,0,0.08); position: sticky; top: 0; z-index: 100; }
+.header-content { max-width: 1600px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 24px; }
+.back-btn { background: #99F972; color: #000; border: 2px solid #99F972; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(153,249,114,0.25); }
+.back-btn:hover { background: #FFFFFF; color: #99F972; border-color: #99F972; box-shadow: 0 4px 12px rgba(153,249,114,0.35); }
+.header-title h1 { margin: 0; font-size: 1.6rem; font-weight: 800; background: linear-gradient(135deg, #99F972 0%, #66cc52 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.header-title p { margin: 5px 0 0 0; color: #666; font-size: 1.1rem; }
+.q4i-detail-main { max-width: 1800px; margin: 0 auto; padding: 12px 16px; display: grid; gap: 12px; }
+.summary-card, .q4i-data-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 30px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.2); transition: transform 0.3s ease, box-shadow 0.3s ease; }
+.summary-card:hover, .q4i-data-card:hover { transform: translateY(-5px); box-shadow: 0 12px 40px rgba(0,0,0,0.15); }
+.summary-header, .data-header { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #f0f0f0; }
+.summary-icon, .data-icon { font-size: 24px; color: #99F972; background: linear-gradient(135deg, #99F972 0%, #66cc52 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.data-header h2 { margin: 0; font-size: 1.8rem; font-weight: 600; color: #333; flex: 1; }
+.field-count { background: #99F972; color: #000; padding: 4px 10px; border-radius: 14px; font-size: .8rem; font-weight: 700; }
+.data-content { display: grid; gap: 6px; margin-bottom: 10px; }
+.data-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #f6fff2; border-radius: 8px; border-left: 2px solid #99F972; transition: all 0.15s ease; }
+.data-item:hover { background: #efffe6; transform: translateX(5px); }
+.field-label { font-weight: 600; color: #555; font-size: 0.88rem; flex: 1; }
+.field-value { font-weight: 500; color: #333; font-size: 0.88rem; max-width: 100%; text-align: right; word-wrap: break-word; background: #fff; padding: 4px 6px; border-radius: 6px; border: 1px solid #e0e0e0; }
+.all-fields-section { margin-top: 20px; }
+.all-fields-summary { background: #f6fff2; padding: 15px 20px; border-radius: 12px; cursor: pointer; font-weight: 700; color: #333; display: flex; align-items: center; gap: 10px; transition: all 0.3s ease; border: 2px solid #99F972; }
+.all-fields-summary:hover { background: #efffe6; border-color: #66cc52; }
+.all-fields-content { margin-top: 15px; display: grid; gap: 10px; padding: 20px; background: #fafafa; border-radius: 12px; border: 1px solid #e0e0e0; }
+.all-field-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; background: #fff; border-radius: 8px; border-left: 3px solid #ddd; }
+.all-field-label { font-weight: 600; color: #666; font-size: .9rem; flex: 1; }
+.all-field-value { font-weight: 500; color: #333; font-size: .9rem; max-width: 250px; text-align: right; word-wrap: break-word; }
+.q4i-detail-footer { text-align: center; padding: 30px 20px; background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); color: #666; font-size: .9rem; }
+.q4i-detail-loading, .q4i-detail-error { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; text-align: center; }
+.loading-spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid #fff; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+@keyframes spin { 0% { transform: rotate(0deg);} 100% { transform: rotate(360deg);} }
+.error-icon { font-size: 4rem; color: #ff6b6b; margin-bottom: 20px; }
+
