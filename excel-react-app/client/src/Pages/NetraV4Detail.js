@@ -7,7 +7,7 @@ export default function NetraV4Detail() {
       config={{
         title: "Netra V4",
         endpoint: "/api/specs/netra-v4",
-        columnKey: "NETRA V4",
+        columnKey: "NETRA V4 ",
         currentKey: "netra-v4",
         currentRoute: "/netra-v4-detail"
       }}

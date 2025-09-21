@@ -1,0 +1,87 @@
+%% Excel React App - Architecture Diagram (Mermaid)
+%% Render with: npx @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.png
+
+flowchart TB
+  %% Actors
+  user([End User])
+  admin([Admin])
+  browser[[Web Browser]]
+
+  user -->|HTTPS| browser
+  admin -->|HTTPS| browser
+
+  %% Client Layer
+  subgraph client[Client: React SPA (excel-react-app/client)]
+    direction TB
+    router["Router & Pages\n- Login, Register, UserDashboard, AdminDashboard\n- Product Details (Q4i, Q6, Q6V2, Ryno, Switch, Netra V3/V4/Pro, Zolt)\n- ComparePage, CompareModal, Configuration, DBView, ProfileSelect"]
+    authctx["AuthContext\n(JWT state)"]
+    protroute["ProtectedRoute\n(Route guards)"]
+    apijs["api.js\n(HTTP client)"]
+  end
+
+  browser --> client
+
+  %% Server Layer
+  subgraph server[Server: Node.js + Express (excel-react-app/server)]
+    direction TB
+    serverjs["server.js\n(Express app, /api/*, CORS, JSON)"]
+    authjs["auth.js\n(Register/Login, JWT issue/verify, middleware)"]
+    specsjs["specs.js\n(Products/Specs/Compare endpoints)"]
+    dbjs["db.js\n(DB connection from ENV)"]
+    seed[("product_data.json\n(Seed/static data)")]
+  end
+
+  %% Database Layer
+  subgraph db[Database: Relational (from database_setup.sql)]
+    direction TB
+    tbl_users[("users\n- id, name, email\n- password_hash\n- role [user|admin]\n- created_at")]
+    tbl_products[("products\n- id, name, model, category\n- specs_json\n- created_at, updated_at")]
+    tbl_comparisons[("comparisons\n- id, user_id\n- product_ids_json\n- created_at")]
+  end
+
+  %% Flows
+  client -->|"HTTPS REST/JSON\nAuthorization: Bearer <JWT>\n/api/*"| server
+  server -->|"SQL queries"| db
+  seed --> specsjs
+
+  %% Component relations inside server
+  serverjs --> authjs
+  serverjs --> specsjs
+  serverjs --> dbjs
+
+  %% Security boundary
+  subgraph private[Private Subnet / VPC]
+    direction TB
+    server
+    db
+  end
+
+  classDef boundary fill:#0000,stroke:#999,stroke-dasharray: 5 5,rx:4,ry:4;
+  class private boundary;
+
+  %% Notes
+  noteClient[["Port 443: HTTPS"]]
+  noteServer[["Express: 3000"]]
+  noteDB[["DB: 5432 (Postgres) / 3306 (MySQL)"]]
+
+  browser --- noteClient
+  server --- noteServer
+  db --- noteDB
+
+  %% Key API labels (conceptual)
+  clickAuth["Auth APIs\nPOST /api/auth/register\nPOST /api/auth/login\nGET /api/auth/me (JWT)"]
+  clickProd["Product/Specs APIs\nGET /api/products\nGET /api/products/:id\nGET /api/specs/:model\nPOST /api/compare"]
+  clickAdmin["Admin APIs (JWT + role=admin)\nPOST /api/admin/products\nPUT /api/admin/products/:id\nDELETE /api/admin/products/:id"]
+
+  client -. uses .-> apijs
+  apijs -. calls .-> clickAuth
+  apijs -. calls .-> clickProd
+  apijs -. calls .-> clickAdmin
+
+  %% Auth flow highlight
+  login[(Login Page)]
+  router --> login
+  login -. "POST /api/auth/login" .-> authjs
+  authjs -. "JWT token" .-> authctx
+  authctx -. "Bearer <JWT>" .-> apijs
+

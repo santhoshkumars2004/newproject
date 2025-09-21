@@ -288,6 +288,70 @@ router.get("/_ping", async (req, res) => {
   }
 });
 
+// POST /api/specs/variant -> create a new variant column and populate with data
+router.post("/variant", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { variantName, variantKey, specifications } = req.body || {};
+    
+    if (!variantName || !variantKey) {
+      return res.status(400).json({ error: "variantName and variantKey are required" });
+    }
+
+    // Clean the variant key to be a valid column name
+    const cleanVariantKey = variantKey.replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+    if (!cleanVariantKey) {
+      return res.status(400).json({ error: "Invalid variant key" });
+    }
+
+    // Add the new column to the table
+    await client.query(`ALTER TABLE ${TABLE_NAME} ADD COLUMN IF NOT EXISTS "${cleanVariantKey}" TEXT`);
+
+    // Insert specification data
+    const insertPromises = [];
+    for (const [specKey, specValue] of Object.entries(specifications || {})) {
+      if (specValue && specValue.trim()) {
+        // Find existing row with this specification
+        const { rows: existingRows } = await client.query(`
+          SELECT row_no FROM ${TABLE_NAME} 
+          WHERE "Specification" = $1 OR "Product Name (Market Facing)" = $1
+          LIMIT 1
+        `, [specKey]);
+
+        if (existingRows.length > 0) {
+          // Update existing row
+          await client.query(`
+            UPDATE ${TABLE_NAME} 
+            SET "${cleanVariantKey}" = $1 
+            WHERE row_no = $2
+          `, [specValue.trim(), existingRows[0].row_no]);
+        } else {
+          // Insert new row
+          await client.query(`
+            INSERT INTO ${TABLE_NAME} ("Specification", "${cleanVariantKey}")
+            VALUES ($1, $2)
+          `, [specKey, specValue.trim()]);
+        }
+      }
+    }
+
+    // Ensure row_no is backfilled
+    await ensureRowNo(client);
+
+    res.status(201).json({ 
+      ok: true, 
+      variantName, 
+      variantKey: cleanVariantKey,
+      message: "Variant created successfully" 
+    });
+  } catch (err) {
+    console.error("Failed to create variant:", err);
+    res.status(500).json({ error: "Failed to create variant", details: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;
 
 // ----------------------- Write APIs -----------------------

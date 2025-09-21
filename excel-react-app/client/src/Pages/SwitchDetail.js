@@ -7,6 +7,7 @@ import "./SwitchDetail.css";
 import heroImg from "../assets/switch2.png";
 import CompareModal from "./CompareModal";
 import { useAuth } from "../contexts/AuthContext";
+import ExportMenu from "../components/ExportMenu";
 
 function SwitchDetail() {
   const [switchData, setSwitchData] = useState({});
@@ -16,6 +17,7 @@ function SwitchDetail() {
   const [showAddRow, setShowAddRow] = useState(false);
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
+  const [addDialog, setAddDialog] = useState({ open: false, step: "choose", isSub: null, mainSection: "", key: "", value: "" });
   const [showCompare, setShowCompare] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState({ open: false, rowKeyColumn: null, rowKey: null, objectIndex: null, label: null, rowNo: null });
   const [updateDialog, setUpdateDialog] = useState({ open: false, step: "choose", mode: null, input: "", rowKeyColumn: null, rowKey: null, objectIndex: null, fieldKey: null, currentValue: "", rowNo: null });
@@ -737,9 +739,7 @@ useEffect(() => {
               <span className="search-icon">🔍</span>
             </div>
             {isAdmin && (
-              <button type="button" className="nav-btn add-row-btn" onClick={() => setShowAddRow((v) => !v)}>
-                Add Row
-              </button>
+              <button type="button" className="nav-btn add-row-btn" onClick={() => setAddDialog({ open: true, step: "choose", isSub: null, mainSection: "", key: "", value: "" })}>Add Row</button>
             )}
             <select className="nav-select compare-dropdown" aria-label="Compare" onChange={handleCompareNavigate} defaultValue="">
               <option value="">Compare</option>
@@ -808,30 +808,54 @@ useEffect(() => {
             </div>
           </div>
 
-          {isAdmin && showAddRow && (
-            <form className="add-row-card" onSubmit={handleAddRow}>
-              <div className="add-row-fields">
-                <input
-                  type="text"
-                  placeholder="Key (e.g., Engineering Version (Internal))"
-                  value={newKey}
-                  onChange={(e) => setNewKey(e.target.value)}
-                  className="add-input"
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="Value"
-                  value={newValue}
-                  onChange={(e) => setNewValue(e.target.value)}
-                  className="add-input"
-                />
+          {isAdmin && addDialog.open && (
+            <div className="compare-modal-backdrop" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10010 }}>
+              <div className="compare-modal" style={{ maxWidth: 560, position: 'relative', zIndex: 10011 }}>
+                <div className="compare-modal-header"><h3>Add row</h3></div>
+                {addDialog.step === "choose" && (
+                  <div className="compare-modal-actions" style={{ justifyContent: 'center' }}>
+                    <button className="nav-btn" onClick={() => setAddDialog((d) => ({ ...d, step: 'input', isSub: false }))}>Main section</button>
+                    <button className="nav-btn" onClick={() => setAddDialog((d) => ({ ...d, step: 'input', isSub: true }))}>Sub section</button>
+                  </div>
+                )}
+                {addDialog.step === "input" && (
+                  <div style={{ padding: 16, display: 'grid', gap: 10 }}>
+                    {addDialog.isSub && (
+                      <label style={{ display: 'grid', gap: 6 }}>
+                        <span style={{ fontWeight: 600 }}>Main section</span>
+                        <select className="add-input" value={addDialog.mainSection} onChange={(e) => setAddDialog((d) => ({ ...d, mainSection: e.target.value }))}>
+                          <option value="">Select main section…</option>
+                          {(hierarchicalData.mainSections || []).map((ms) => (<option key={ms.key} value={ms.key}>{ms.key}</option>))}
+                        </select>
+                      </label>
+                    )}
+                    <label style={{ display: 'grid', gap: 6 }}>
+                      <span style={{ fontWeight: 600 }}>{addDialog.isSub ? 'Sub-section key' : 'Main section key'}</span>
+                      <input className="add-input" value={addDialog.key} onChange={(e) => setAddDialog((d) => ({ ...d, key: e.target.value }))} placeholder={addDialog.isSub ? 'Enter sub-section key' : 'Enter main section key'} />
+                    </label>
+                    <label style={{ display: 'grid', gap: 6 }}>
+                      <span style={{ fontWeight: 600 }}>Value</span>
+                      <input className="add-input" value={addDialog.value} onChange={(e) => setAddDialog((d) => ({ ...d, value: e.target.value }))} placeholder="Enter value" />
+                    </label>
+                  </div>
+                )}
+                <div className="compare-modal-footer" style={{ justifyContent: 'flex-end', gap: 8 }}>
+                  <button className="nav-btn" onClick={() => setAddDialog({ open: false, step: 'choose', isSub: null, mainSection: '', key: '', value: '' })}>Cancel</button>
+                  {addDialog.step === 'input' && (
+                    <button className="nav-btn add-confirm" onClick={async () => {
+                      const keyToAdd = (addDialog.key || '').trim();
+                      if (!keyToAdd) { alert('Please enter a key'); return; }
+                      if (addDialog.isSub && !addDialog.mainSection) { alert('Please select a main section'); return; }
+                      const payload = { Specification: keyToAdd, "Product Name (Market Facing)": keyToAdd, "SWITCH": addDialog.value };
+                      try { await api.post('/api/specs/row', payload); } catch (err) { console.error('Failed to persist row:', err); alert('Failed to save to DB. Showing locally only.'); }
+                      const newObj = { objectIndex: ((switchData.switchRelatedObjects?.length) || 0) + 1, fields: { [keyToAdd]: addDialog.value }, allFields: { [keyToAdd]: addDialog.value } };
+                      setSwitchData((prev) => ({ ...prev, switchRelatedObjects: [newObj, ...(prev.switchRelatedObjects || [])] }));
+                      setAddDialog({ open: false, step: 'choose', isSub: null, mainSection: '', key: '', value: '' });
+                    }}>Add</button>
+                  )}
+                </div>
               </div>
-              <div className="add-row-actions">
-                <button type="submit" className="nav-btn add-confirm">Add</button>
-                <button type="button" className="nav-btn add-cancel" onClick={() => setShowAddRow(false)}>Cancel</button>
-              </div>
-            </form>
+            </div>
           )}
 
 
@@ -877,18 +901,20 @@ useEffect(() => {
                         type="button"
                         className="nav-btn card-update"
                         onClick={() => {
-                          // Handle update for main section
+                          const targetObj = (switchData.switchRelatedObjects || []).find(o => o.objectIndex === mainSection.objectIndex);
+                          if (!targetObj) { alert('Row not found in local data.'); return; }
+                          const { rowKeyColumn, rowKey } = resolveRowKeyInfo(targetObj, mainSection.key);
                           setUpdateDialog({ 
                             open: true, 
                             step: "choose", 
                             mode: null, 
                             input: "", 
-                            rowKeyColumn: "SWITCH", 
-                            rowKey: mainSection.key, 
+                            rowKeyColumn, 
+                            rowKey, 
                             objectIndex: mainSection.objectIndex, 
                             fieldKey: mainSection.key, 
                             currentValue: mainSection.value, 
-                            rowNo: null 
+                            rowNo: targetObj.allFields?.row_no ?? null 
                           });
                         }}
                       >
@@ -899,13 +925,16 @@ useEffect(() => {
                         className="nav-btn card-delete"
                         title="Delete this row"
                         onClick={() => {
+                          const targetObj = (switchData.switchRelatedObjects || []).find(o => o.objectIndex === mainSection.objectIndex);
+                          if (!targetObj) { alert('Row not found in local data.'); return; }
+                          const { rowKeyColumn, rowKey } = resolveRowKeyInfo(targetObj, mainSection.key);
                           setDeleteDialog({ 
                             open: true, 
-                            rowKeyColumn: "SWITCH", 
-                            rowKey: mainSection.key, 
+                            rowKeyColumn, 
+                            rowKey, 
                             objectIndex: mainSection.objectIndex, 
                             label: mainSection.key, 
-                            rowNo: null 
+                            rowNo: targetObj.allFields?.row_no ?? null 
                           });
                         }}
                       >
@@ -953,6 +982,11 @@ useEffect(() => {
         onConfirm={handleCompareConfirm}
       />
 
+      {/* Export Bar */}
+      <div className="export-bar">
+        <ExportMenu title="SWITCH Specifications" hierarchicalData={hierarchicalData} />
+      </div>
+
       {deleteDialog.open && (
         <div className="compare-modal-backdrop" role="dialog" aria-modal="true">
           <div className="compare-modal" style={{ maxWidth: 480 }}>
@@ -989,8 +1023,13 @@ useEffect(() => {
       )}
 
       {updateDialog.open && (
-        <div className="compare-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="compare-modal" style={{ maxWidth: 560 }}>
+        <div
+          className="compare-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10010 }}
+        >
+          <div className="compare-modal" style={{ maxWidth: 560, position: 'relative', zIndex: 10011 }}>
             <div className="compare-modal-header">
               <h3>Update row</h3>
             </div>
@@ -1025,7 +1064,7 @@ useEffect(() => {
                     try {
                       const { mode, input, rowKeyColumn, rowKey, fieldKey, objectIndex, rowNo } = updateDialog;
                       if (mode === "value") {
-                        // Update cell value for this row
+                        // Update cell value for this row in the SWITCH product column
                         await api.patch("/api/specs/cell", { rowKeyColumn, rowKey, column: "SWITCH", value: input, rowNo });
                         setSwitchData((prev) => ({
                           ...prev,

@@ -7,7 +7,7 @@ export default function Q4iDetail() {
       config={{
         title: "Q4i",
         endpoint: "/api/specs/q4i",
-        columnKey: "Q4i",
+        columnKey: "Q4i ",
         currentKey: "q4i",
         currentRoute: "/q4i-detail"
       }}

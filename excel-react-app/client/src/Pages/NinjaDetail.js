@@ -7,7 +7,7 @@ export default function NinjaDetail() {
       config={{
         title: "Ninja",
         endpoint: "/api/specs/ninja",
-        columnKey: "NINJA",
+        columnKey: "NINJA ",
         currentKey: "ninja",
         currentRoute: "/ninja-detail"
       }}

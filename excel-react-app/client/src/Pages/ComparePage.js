@@ -1,7 +1,8 @@
 import React, { useMemo, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { FaArrowLeft, FaDownload, FaFileCsv, FaFileWord, FaFilePdf, FaSearch, FaFilter, FaEye, FaEyeSlash, FaChevronRight } from "react-icons/fa";
 import api from "../api";
-import "./SwitchDetail.css";
+import "./ComparePage.css";
 
 const VARIANT_CONFIG = {
   "switch": { endpoint: "/api/specs/switch", column: "SWITCH", label: "SWITCH" },
@@ -34,6 +35,7 @@ export default function ComparePage() {
   const [currentDiff, setCurrentDiff] = useState(-1);
   const [criteria, setCriteria] = useState(null); // { key, op, value }
   const [criteriaMatches, setCriteriaMatches] = useState([]); // column indices that match
+  const [showCriteriaOnly, setShowCriteriaOnly] = useState(false); // when true, hide non-matching variants
 
   // green shade bands per variant column
   const bandColors = ["#eaffdd", "#e3ffd0", "#dbffc4", "#d4ffb8", "#ccffab", "#c5ff9f", "#bdff92", "#b6ff86"]; // rotates
@@ -98,8 +100,26 @@ export default function ComparePage() {
     load();
   }, []);
 
-  if (loading) return (<div className="switch-detail-loading"><div className="loading-spinner" /><p>Preparing comparison...</p></div>);
-  if (error) return (<div className="switch-detail-error"><p>{error}</p><button className="nav-btn" onClick={() => navigate(-1)}>Back</button></div>);
+  if (loading) return (
+    <div className="compare-page-container">
+      <div className="compare-loading">
+        <div className="compare-loading-spinner"></div>
+        <p className="compare-loading-text">Preparing comparison...</p>
+      </div>
+    </div>
+  );
+  
+  if (error) return (
+    <div className="compare-page-container">
+      <div className="compare-error">
+        <p className="compare-error-text">{error}</p>
+        <button className="compare-back-btn" onClick={() => navigate(-1)}>
+          <FaArrowLeft />
+          Back to Dashboard
+        </button>
+      </div>
+    </div>
+  );
 
   // Build filtered rows once for rendering and exporting
   const filteredRows = table.rows
@@ -187,97 +207,264 @@ export default function ComparePage() {
     const value = parseFloat(valueRaw);
     setCriteria({ key, op, value });
 
-    // scan rows to find the row whose spec contains the key
-    const targetRow = table.rows.find(r => String(r[0]||"").toLowerCase().includes(key));
-    if (!targetRow) { setCriteriaMatches([]); return; }
-    const vals = targetRow.slice(1).map(v => parseFloat(String(v).replace(/[^0-9.\-]/g, '')));
-    const matches = vals.map((n, idx) => {
-      if (isNaN(n)) return false;
-      switch(op){
-        case '>': return n > value;
-        case '<': return n < value;
-        case '>=': return n >= value;
-        case '<=': return n <= value;
-        case '=': return n === value;
-        default: return false;
-      }
-    }).map((ok, i) => ok ? i : -1).filter(i => i >= 0);
-    setCriteriaMatches(matches);
+    // Find ALL rows whose Specification contains the key (case-insensitive, space-insensitive)
+    const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ');
+    const candidateRows = table.rows.filter(r => {
+      const spec = norm(r[0]);
+      return spec.includes(key);
+    });
+
+    if (candidateRows.length === 0) { setCriteriaMatches([]); return; }
+
+    // Aggregate matches across all candidate rows. A variant column matches if ANY of the
+    // candidate rows satisfies the numeric condition.
+    const cols = selected.length;
+    const matchSet = new Set();
+    for (const r of candidateRows) {
+      const vals = r.slice(1).map(v => parseFloat(String(v).replace(/[^0-9.\-]/g, '')));
+      vals.forEach((n, idx) => {
+        if (isNaN(n)) return;
+        let ok = false;
+        switch (op) {
+          case '>': ok = n > value; break;
+          case '<': ok = n < value; break;
+          case '>=': ok = n >= value; break;
+          case '<=': ok = n <= value; break;
+          case '=': ok = n === value; break;
+          default: ok = false;
+        }
+        if (ok) matchSet.add(idx);
+      });
+    }
+    setCriteriaMatches(Array.from(matchSet).filter(i => i >= 0 && i < cols));
   }
+
+  // Decide which variant columns are visible based on criteria/matches
+  const visibleIndices = (criteria && showCriteriaOnly)
+    ? criteriaMatches
+    : selected.map((_, i) => i);
 
   return (
     <div className="compare-page-container">
-      <header className="switch-detail-header">
-        <div className="header-content">
-          <div className="header-title"><h1>Product Comparison</h1><p>{selected.map(k => VARIANT_CONFIG[k].label).join(" vs ")}</p></div>
-          <div className="header-right"><button className="nav-btn" onClick={() => navigate(-1)}>Back</button></div>
+      {/* Modern Header */}
+      <header className="compare-header">
+        <div className="compare-header-content">
+          <div className="compare-header-left">
+            <button className="compare-back-btn" onClick={() => navigate(-1)}>
+              <FaArrowLeft />
+              Back to Dashboard
+            </button>
+            <div className="compare-title-section">
+              <h1 className="compare-main-title">Product Comparison</h1>
+              <p className="compare-subtitle">
+                {selected.map(k => VARIANT_CONFIG[k].label).join(" vs ")}
+              </p>
+            </div>
+          </div>
+          <div className="compare-header-right">
+            <button className="compare-export-btn" onClick={exportCSV}>
+              <FaDownload />
+              Export Data
+            </button>
+          </div>
         </div>
       </header>
-      <main className="switch-detail-main compare-full">
-        {/* (removed) section nav + mini-map */}
-        <div className="compare-controls">
-          <input className="compare-search" placeholder="Search (e.g., payload > 60)" value={search} onChange={(e) => { const q = e.target.value; setSearch(q); handleCriteria(q); }} />
-          <label className="compare-toggle"><input type="checkbox" checked={showDiffOnly} onChange={(e) => setShowDiffOnly(e.target.checked)} /> Show differences only</label>
-          <button className="nav-btn brand-btn" onClick={jumpNextDiff}>Next difference</button>
-        </div>
-        {criteria && (
-          <div className="criteria-summary brand-border" style={{ margin: '0 16px', padding: 8, border: '1px solid var(--brand-border)', borderRadius: 10 }}>
-            Matching variants for {criteria.key} {criteria.op} {criteria.value}: {criteriaMatches.length > 0 ? criteriaMatches.map((i)=>VARIANT_CONFIG[selected[i]].label).join(', ') : 'none'}
-          </div>
-        )}
-        {/* Responsive full-screen grid comparison */}
-        <section
-          className="compare-grid"
-          style={{ gridTemplateColumns: `280px repeat(${selected.length}, minmax(220px, 1fr))` }}
-        >
-          {/* Header row */}
-          <div className="compare-grid-header animate-in sticky-spec">Specification</div>
-          {selected.map((k) => (
-            <div
-              key={k}
-              className={`compare-grid-header variant animate-in ${focusedCol === selected.indexOf(k) ? 'variant-selected' : ''} ${criteria ? (criteriaMatches.includes(selected.indexOf(k)) ? 'variant-criteria-match' : 'variant-criteria-dim') : ''}`}
-              onMouseEnter={() => setHoveredCol(selected.indexOf(k))}
-              onMouseLeave={() => setHoveredCol(-1)}
-              onClick={() => setFocusedCol((prev) => prev === selected.indexOf(k) ? null : selected.indexOf(k))}
-              style={{ background: bandColors[selected.indexOf(k) % bandColors.length] }}
-            >
-              {VARIANT_CONFIG[k].label}
-            </div>
-          ))}
 
-          {/* Body rows */}
-          {metaRows
-            .map((m, i) => (
-              <React.Fragment key={i}>
-                <div id={`cmp-row-${i}`} className={`compare-grid-spec animate-in ${m.rowDiff ? 'row-diff' : ''} ${i % 2 === 1 ? 'row-alt' : ''}`}>{m.spec}</div>
-                {m.values.map((v, j) => {
-                  const isDiff = String(v) !== String(m.majorityVal);
-                  const isFocused = focusedCol === j && isDiff;
-                  const criteriaEmph = criteria && criteriaMatches.includes(j);
-                  return (
-                    <div
-                      key={j}
-                      className={`compare-grid-cell animate-in ${isDiff ? 'cell-diff' : ''} ${m.rowDiff ? 'row-diff' : ''} ${isFocused ? 'cell-focused' : ''} ${criteriaEmph ? 'cell-criteria' : ''} ${hoveredCol === j ? 'col-hover' : ''} ${i % 2 === 1 ? 'row-alt' : ''}`}
-                      style={{ background: hoveredCol === j ? bandColors[j % bandColors.length] : undefined }}
-                      onMouseEnter={() => setHoveredCol(j)}
-                      onMouseLeave={() => setHoveredCol(-1)}
-                    >
-                      {String(v)}
-                    </div>
-                  );
-                })}
-              </React.Fragment>
+      {/* Main Content */}
+      <main className="compare-main-content">
+        {/* Variant Selection Display */}
+        <section className="compare-variants-section compare-fade-in">
+          <h2 className="compare-variants-title">Selected Variants</h2>
+          <div className="compare-variants-chips">
+            {selected.map((k, i) => (
+              <div key={k} className="compare-variant-chip">
+                {VARIANT_CONFIG[k].label}
+              </div>
             ))}
+          </div>
         </section>
 
-        {/* Bottom export bar */}
-        <div className="compare-export-bar">
-          <div className="export-actions">
-            <button className="nav-btn brand-btn" onClick={exportCSV}>Download CSV</button>
-            <button className="nav-btn brand-btn" onClick={exportWord}>Download WORD</button>
-            <button className="nav-btn brand-btn" onClick={exportPDF}>Export PDF</button>
+        {/* Controls Section */}
+        <section className="compare-controls-section compare-fade-in">
+          <div className="compare-controls-grid">
+            <div className="compare-search-container">
+              <FaSearch className="compare-search-icon" />
+              <input
+                className="compare-search-input"
+                placeholder="Search specifications (e.g., payload > 60)"
+                value={search}
+                onChange={(e) => {
+                  const q = e.target.value;
+                  setSearch(q);
+                  handleCriteria(q);
+                }}
+              />
+            </div>
+            
+            <div className="compare-toggle-group">
+              <input
+                type="checkbox"
+                className="compare-toggle-checkbox"
+                checked={showDiffOnly}
+                onChange={(e) => setShowDiffOnly(e.target.checked)}
+                id="show-diff"
+              />
+              <label htmlFor="show-diff" className="compare-toggle-label">
+                <FaEye />
+                Show differences only
+              </label>
+            </div>
+
+            {criteria && (
+              <div className="compare-toggle-group">
+                <input
+                  type="checkbox"
+                  className="compare-toggle-checkbox"
+                  checked={showCriteriaOnly}
+                  onChange={(e) => setShowCriteriaOnly(e.target.checked)}
+                  id="show-criteria"
+                />
+                <label htmlFor="show-criteria" className="compare-toggle-label">
+                  <FaFilter />
+                  Show matches only
+                </label>
+              </div>
+            )}
+
+            <button className="compare-action-btn" onClick={jumpNextDiff}>
+              <FaChevronRight />
+              Next Difference
+            </button>
           </div>
-        </div>
+        </section>
+
+        {/* Summary Bar */}
+        <section className="compare-summary-bar compare-fade-in">
+          <div className="compare-summary-stats">
+            <div className="compare-stat-item">
+              <span className="compare-stat-number">{filteredRows.length}</span>
+              <span>Total Specifications</span>
+            </div>
+            <div className="compare-stat-item">
+              <span className="compare-stat-number">{diffCount}</span>
+              <span>With Differences</span>
+            </div>
+            {focusedCol != null && (
+              <div className="compare-stat-item">
+                <span className="compare-stat-number">Focusing</span>
+                <span>on {VARIANT_CONFIG[selected[focusedCol]].label}</span>
+              </div>
+            )}
+          </div>
+          <div className="compare-summary-actions">
+            <button className="compare-quick-btn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              Back to Top
+            </button>
+          </div>
+        </section>
+
+        {/* Criteria Summary */}
+        {criteria && (
+          <section className="compare-fade-in" style={{ 
+            background: '#ffffff', 
+            borderRadius: '12px', 
+            padding: '16px 20px', 
+            marginBottom: '24px',
+            border: '1px solid rgba(153, 249, 114, 0.2)',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+          }}>
+            <div style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '8px',
+              color: '#166534',
+              fontWeight: '600'
+            }}>
+              <FaFilter />
+              <span>Matching variants for <strong>{criteria.key} {criteria.op} {criteria.value}</strong>:</span>
+              <span style={{ color: '#99F972' }}>
+                {criteriaMatches.length > 0 
+                  ? criteriaMatches.map((i) => VARIANT_CONFIG[selected[i]].label).join(', ')
+                  : 'none'
+                }
+              </span>
+            </div>
+          </section>
+        )}
+
+        {/* Comparison Table */}
+        <section className="compare-table-section compare-fade-in">
+          <div className="compare-table-container">
+            <table className="compare-table">
+              <thead className="compare-table-header">
+                <tr>
+                  <th>Specification</th>
+                  {visibleIndices.map((idx) => {
+                    const k = selected[idx];
+                    return (
+                      <th
+                        key={k}
+                        className={`${focusedCol === idx ? 'compare-table-cell-focused' : ''} ${criteria ? (criteriaMatches.includes(idx) ? 'compare-table-cell-criteria' : '') : ''}`}
+                        onMouseEnter={() => setHoveredCol(idx)}
+                        onMouseLeave={() => setHoveredCol(-1)}
+                        onClick={() => setFocusedCol((prev) => prev === idx ? null : idx)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {VARIANT_CONFIG[k].label}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody className="compare-table-body">
+                {metaRows.map((m, i) => (
+                  <tr
+                    key={i}
+                    id={`cmp-row-${i}`}
+                    className={`${m.rowDiff ? 'compare-table-row-diff' : ''}`}
+                  >
+                    <td className="compare-table-cell">{m.spec}</td>
+                    {visibleIndices.map((j) => {
+                      const v = m.values[j];
+                      const isDiff = String(v) !== String(m.majorityVal);
+                      const isFocused = focusedCol === j && isDiff;
+                      const criteriaEmph = criteria && criteriaMatches.includes(j);
+                      return (
+                        <td
+                          key={j}
+                          className={`compare-table-cell ${isDiff ? 'compare-table-cell-diff' : ''} ${isFocused ? 'compare-table-cell-focused' : ''} ${criteriaEmph ? 'compare-table-cell-criteria' : ''}`}
+                          onMouseEnter={() => setHoveredCol(j)}
+                          onMouseLeave={() => setHoveredCol(-1)}
+                        >
+                          {String(v)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Export Section */}
+        <section className="compare-export-section compare-fade-in">
+          <h2 className="compare-export-title">Export Comparison Data</h2>
+          <div className="compare-export-buttons">
+            <button className="compare-export-btn primary" onClick={exportCSV}>
+              <FaFileCsv />
+              Download CSV
+            </button>
+            <button className="compare-export-btn" onClick={exportWord}>
+              <FaFileWord />
+              Download Word
+            </button>
+            <button className="compare-export-btn" onClick={exportPDF}>
+              <FaFilePdf />
+              Export PDF
+            </button>
+          </div>
+        </section>
       </main>
     </div>
   );

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaSearch, FaChevronLeft, FaChevronRight, FaChevronDown, FaPhone, FaFlag, FaPause, FaPlay, FaBox, FaCogs, FaWrench, FaBars, FaTimes, FaUser, FaSignOutAlt } from "react-icons/fa";
+import { FaSearch, FaChevronLeft, FaChevronRight, FaChevronDown, FaPhone, FaFlag, FaPause, FaPlay, FaBox, FaCogs, FaWrench, FaBars, FaTimes, FaUser, FaSignOutAlt, FaPlus } from "react-icons/fa";
 import "./Dashboard.css";
 import CompareModal from "./CompareModal";
+import AddVariantModal from "../components/AddVariantModal";
 import { useAuth } from "../contexts/AuthContext";
 
 function Dashboard() {
@@ -13,6 +14,7 @@ function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('products');
   const [showCompare, setShowCompare] = useState(false);
+  const [showAddVariant, setShowAddVariant] = useState(false);
   const navigate = useNavigate();
   const { user, isAdmin, logout } = useAuth();
 
@@ -150,26 +152,12 @@ function Dashboard() {
   };
 
   const handleSectionClick = (section) => {
-    setActiveSection(section);
-    switch(section) {
-      case 'products':
-        // Stay on current page
-        break;
-      case 'payload':
-        navigate('/payload');
-        break;
-      case 'hybrid':
-        navigate('/hybrid');
-        break;
-      case 'quad':
-        navigate('/quad');
-        break;
-      case 'zolt':
-        navigate('/zolt');
-        break;
-      default:
-        break;
+    if (section === 'payload') {
+      navigate('/payload');
+      return;
     }
+    // Keep user on Dashboard and filter list by section
+    setActiveSection(section);
   };
 
   const handleSearch = (e) => {
@@ -181,6 +169,23 @@ function Dashboard() {
     product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     product.description.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // Section-specific filters
+  const sectionFilters = {
+    products: null,
+    hybrid: ['switch'],
+    quad: ['q4i', 'q6 v2', 'q6', 'netra v3+', 'netra v4', 'netra v4 pro', 'ryno', 'ryno lite'],
+    zolt: ['zolt']
+  };
+
+  const isInActiveSection = (name) => {
+    const keywords = sectionFilters[activeSection];
+    if (!keywords || keywords.length === 0) return true;
+    const lower = String(name).toLowerCase();
+    return keywords.some((k) => lower.includes(k));
+  };
+
+  const visibleProducts = filteredProducts.filter((p) => isInActiveSection(p.name));
 
   const toggleDropdown = (dropdown) => {
     setActiveDropdown(activeDropdown === dropdown ? null : dropdown);
@@ -357,7 +362,7 @@ function Dashboard() {
               onClick={() => handleSectionClick('products')}
             >
               <FaBox className="sidebar-icon" />
-              <span>All</span>
+              <span>Products</span>
             </div>
             
             <div 
@@ -406,10 +411,22 @@ function Dashboard() {
                   </button>
                 </div>
                 <div className="title-center">
-                  <h1 className="dashboard-title">Products MasterSheet</h1>
+                  <h1 className="dashboard-title">Product MasterSheet</h1>
                   <p className="dashboard-subtitle">
                     Check and analyze all the specifications and data from the MasterSheet
                   </p>
+                </div>
+                <div className="title-right">
+                  {isAdmin && (
+                    <button 
+                      className="add-variant-btn"
+                      onClick={() => setShowAddVariant(true)}
+                      title="Add New Product Variant"
+                    >
+                      <FaPlus />
+                      Add Variant
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -444,75 +461,75 @@ function Dashboard() {
               )}
             </div>
 
-            {/* Product Grid Section (All items visible, no arrows, no autoplay) */}
-            <div className="new-carousel-section">
-              <div className="carousel-container" style={{ padding: 10 }}>
-                {filteredProducts.length > 0 ? (
-                  (() => {
-                    // Use filtered products instead of original products
-                    const col1 = filteredProducts.slice(0, Math.ceil(filteredProducts.length / 2));
-                    const col2 = filteredProducts.slice(Math.ceil(filteredProducts.length / 2));
-                    return (
-                      <div className="product-two-col">
-                        {[col1, col2].map((col, idx) => (
-                          <div key={idx} className="product-col">
-                            {col.map((product) => (
-                              <div key={product.id} className="carousel-slide">
-                                <div className="product-card-new">
-                                  <h3 className="product-name-new">{product.name}</h3>
-                                  <div className="product-image-container-new">
-                                    <img
-                                      src={product.image}
-                                      alt={product.name}
-                                      className="product-image-new"
-                                    />
-                                  </div>
-                                  <p className="product-description-new">{product.description}</p>
-                                  <button
-                                    className={`view-more-btn-new ${(product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'clickable' : ''}`}
-                                    onClick={() => {
-                                      if (product.name === 'SWITCH') navigate('/switch-detail');
-                                      else if (product.name.toLowerCase().includes('ryno lite')) navigate('/ryno-lite-detail');
-                                      else if (product.name.toLowerCase().includes('ryno')) navigate('/ryno-detail');
-                                      else if (product.name.toLowerCase().includes('q6 v2')) navigate('/q6v2-detail');
-                                      else if (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) navigate('/q6-detail');
-                                      else if (product.name.toLowerCase().includes('netra v3')) navigate('/netra-v3plus-detail');
-                                      else if (product.name.toLowerCase().includes('netra v4 pro')) navigate('/netra-v4-pro-detail');
-                                      else if (product.name.toLowerCase().includes('netra v4')) navigate('/netra-v4-detail');
-                                      else if (product.name.toLowerCase().includes('q4i')) navigate('/q4i-detail');
-                                      else if (product.name.toLowerCase().includes('ninja')) navigate('/ninja-detail');
-                                    }}
-                                    style={{
-                                      cursor: (product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'pointer' : 'default',
-                                      opacity: (product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 1 : 0.6,
-                                    }}
-                                  >
-                                    {(product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'View More' : 'Coming Soon'}
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
+            {/* Modern Product Grid Section */}
+            <div className="modern-product-grid">
+              {visibleProducts.length > 0 ? (
+                <div className="product-grid-container">
+                  {visibleProducts.map((product) => (
+                    <div key={product.id} className="modern-product-card">
+                      <div className="product-card-header">
+                        <h3 className="product-name-modern">{product.name}</h3>
+                        <div className={`product-status-badge ${(product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'available' : 'coming-soon'}`}>
+                          {(product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'Available' : 'Coming Soon'}
+                        </div>
                       </div>
-                    );
-                  })()
-                ) : (
-                  <div className="no-results-message">
-                    <div className="no-results-content">
-                      <FaSearch className="no-results-icon" />
-                      <h3>No products found</h3>
-                      <p>Try searching for a different product name or description</p>
-                      <button 
-                        className="clear-search-btn"
-                        onClick={() => setSearchQuery('')}
-                      >
-                        Clear Search
-                      </button>
+                      
+                      <div className="product-image-modern">
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          className="product-img"
+                        />
+                        <div className="product-overlay">
+                          <button
+                            className={`product-action-btn ${(product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'available' : 'disabled'}`}
+                            onClick={() => {
+                              if (product.name === 'SWITCH') navigate('/switch-detail');
+                              else if (product.name.toLowerCase().includes('ryno lite')) navigate('/ryno-lite-detail');
+                              else if (product.name.toLowerCase().includes('ryno')) navigate('/ryno-detail');
+                              else if (product.name.toLowerCase().includes('q6 v2')) navigate('/q6v2-detail');
+                              else if (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) navigate('/q6-detail');
+                              else if (product.name.toLowerCase().includes('netra v3')) navigate('/netra-v3plus-detail');
+                              else if (product.name.toLowerCase().includes('netra v4 pro')) navigate('/netra-v4-pro-detail');
+                              else if (product.name.toLowerCase().includes('netra v4')) navigate('/netra-v4-detail');
+                              else if (product.name.toLowerCase().includes('q4i')) navigate('/q4i-detail');
+                              else if (product.name.toLowerCase().includes('ninja')) navigate('/ninja-detail');
+                            }}
+                          >
+                            {(product.name === 'SWITCH' || product.name.toLowerCase().includes('ryno lite') || product.name.toLowerCase().includes('ryno') || product.name.toLowerCase().includes('q6 v2') || (product.name.toLowerCase().includes('q6') && !product.name.toLowerCase().includes('v2')) || product.name.toLowerCase().includes('netra v3') || product.name.toLowerCase().includes('netra v4') || product.name.toLowerCase().includes('q4i') || product.name.toLowerCase().includes('ninja')) ? 'View Details' : 'Coming Soon'}
+                          </button>
+                        </div>
+                      </div>
+                      
+                      <div className="product-info">
+                        <p className="product-description-modern">{product.description}</p>
+                        <div className="product-meta">
+                          <span className="product-category">
+                            {product.name.toLowerCase().includes('netra') ? 'Netra Series' : 
+                             product.name.toLowerCase().includes('q') ? 'Quad Series' : 
+                             product.name.toLowerCase().includes('ryno') ? 'Ryno Series' : 
+                             'Main Products'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="no-results-modern">
+                  <div className="no-results-content-modern">
+                    <FaSearch className="no-results-icon-modern" />
+                    <h3>No products found</h3>
+                    <p>Try searching for a different product name or description</p>
+                    <button 
+                      className="clear-search-btn-modern"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      Clear Search
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </main>
         </div>
@@ -523,6 +540,15 @@ function Dashboard() {
         currentKey={null}
         onClose={() => setShowCompare(false)}
         onConfirm={handleCompareConfirm}
+      />
+
+      <AddVariantModal
+        isOpen={showAddVariant}
+        onClose={() => setShowAddVariant(false)}
+        onSuccess={() => {
+          // Refresh the page or show success message
+          window.location.reload();
+        }}
       />
     </div>
   );
