@@ -1,5 +1,6 @@
 const express = require("express");
 const pool = require("./db");
+const nodemailer = require("nodemailer");
 
 const router = express.Router();
 const TABLE_NAME = process.env.SPECS_TABLE || "product_specs_wide";
@@ -479,6 +480,80 @@ router.delete("/row", async (req, res) => {
     res.status(500).json({ error: "Failed to delete row", details: err.message });
   } finally {
     client.release();
+  }
+});
+
+// POST /api/specs/notify-update
+// body: { to, product, updatedBy, change: { type: 'key'|'value', rowKeyColumn, rowKey, column, before, after } }
+router.post("/notify-update", async (req, res) => {
+  try {
+    const { to, product, updatedBy, change } = req.body || {};
+    const recipient = to || process.env.NOTIFY_TO || "santosh.kumar@ideaforgetech.com";
+    if (!recipient) return res.status(400).json({ error: "Missing recipient email" });
+
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpPort = Number(process.env.SMTP_PORT || 587);
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+
+    // Support ethereal fallback if no SMTP configured (dev only)
+    let transporter;
+    if (smtpHost && smtpUser && smtpPass) {
+      transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+    } else {
+      const testAccount = await nodemailer.createTestAccount();
+      transporter = nodemailer.createTransport({
+        host: testAccount.smtp.host,
+        port: testAccount.smtp.port,
+        secure: testAccount.smtp.secure,
+        auth: { user: testAccount.user, pass: testAccount.pass },
+      });
+    }
+
+    const subject = `Product specs updated${product ? ` - ${product}` : ""}`;
+    const lines = [];
+    lines.push(`Product: ${product || "N/A"}`);
+    lines.push(`Updated by: ${updatedBy || "Unknown"}`);
+    if (change) {
+      lines.push(`Type: ${change.type || "N/A"}`);
+      lines.push(`Row key column: ${change.rowKeyColumn || "N/A"}`);
+      lines.push(`Row key: ${change.rowKey || "N/A"}`);
+      lines.push(`Column: ${change.column || "N/A"}`);
+      lines.push(`Before: ${change.before ?? ""}`);
+      lines.push(`After: ${change.after ?? ""}`);
+    }
+    const text = lines.join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;line-height:1.5">
+      <h2 style="margin:0 0 8px">Product specs updated ${product ? `- ${product}` : ""}</h2>
+      <p><strong>Updated by:</strong> ${updatedBy || "Unknown"}</p>
+      <table cellpadding="6" cellspacing="0" border="1" style="border-collapse:collapse">
+        <tr><td><strong>Type</strong></td><td>${(change && change.type) || "N/A"}</td></tr>
+        <tr><td><strong>Row key column</strong></td><td>${(change && change.rowKeyColumn) || "N/A"}</td></tr>
+        <tr><td><strong>Row key</strong></td><td>${(change && change.rowKey) || "N/A"}</td></tr>
+        <tr><td><strong>Column</strong></td><td>${(change && change.column) || "N/A"}</td></tr>
+        <tr><td><strong>Before</strong></td><td>${(change && (change.before ?? ""))}</td></tr>
+        <tr><td><strong>After</strong></td><td>${(change && (change.after ?? ""))}</td></tr>
+      </table>
+    </div>`;
+
+    const info = await transporter.sendMail({
+      from: process.env.SMTP_FROM || smtpUser || 'no-reply@example.com',
+      to: recipient,
+      subject,
+      text,
+      html,
+    });
+
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    res.json({ ok: true, messageId: info.messageId, previewUrl });
+  } catch (err) {
+    console.error("Failed to send update email:", err);
+    res.status(500).json({ error: "Failed to send email", details: err.message });
   }
 });
 

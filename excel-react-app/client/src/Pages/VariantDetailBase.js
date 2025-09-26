@@ -21,10 +21,11 @@ function VariantDetailBase({ config }) {
   const [addDialog, setAddDialog] = useState({ open: false, step: "choose", isSub: null, mainSection: "", key: "", value: "" });
   const [showCompare, setShowCompare] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState({ open: false, rowKeyColumn: null, rowKey: null, objectIndex: null, label: null, rowNo: null });
-  const [updateDialog, setUpdateDialog] = useState({ open: false, step: "choose", mode: null, input: "", rowKeyColumn: null, rowKey: null, objectIndex: null, fieldKey: null, currentValue: "", rowNo: null });
+  const [updateDialog, setUpdateDialog] = useState({ open: false, step: "choose", mode: null, input: "", rowKeyColumn: null, rowKey: null, objectIndex: null, fieldKey: null, currentValue: "", rowNo: null, confirmMail: false });
   const [hoveredMainSection, setHoveredMainSection] = useState(null);
   const [hierarchicalData, setHierarchicalData] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, title: "", message: "", onConfirm: null });
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -592,15 +593,23 @@ function VariantDetailBase({ config }) {
                     <div className="compare-modal-footer" style={{ justifyContent: 'flex-end', gap: 8 }}>
                       <button className="nav-btn" onClick={() => setAddDialog({ open: false, step: 'choose', isSub: null, mainSection: '', key: '', value: '' })}>Cancel</button>
                       {addDialog.step === 'input' && (
-                        <button className="nav-btn add-confirm" onClick={async () => {
+                        <button className="nav-btn add-confirm" onClick={() => {
                           const keyToAdd = (addDialog.key || '').trim();
                           if (!keyToAdd) { alert('Please enter a key'); return; }
                           if (addDialog.isSub && !addDialog.mainSection) { alert('Please select a main section'); return; }
-                          const payload = { Specification: keyToAdd, "Product Name (Market Facing)": keyToAdd, [columnKey]: addDialog.value };
-                          try { await api.post('/api/specs/row', payload); } catch (err) { console.error('Failed to persist row:', err); alert('Failed to save to DB. Showing locally only.'); }
-                          const newObj = { objectIndex: ((data.related?.length) || 0) + 1, fields: { [keyToAdd]: addDialog.value }, allFields: { [keyToAdd]: addDialog.value } };
-                          setData((prev) => ({ ...prev, related: [newObj, ...(prev.related || [])] }));
-                          setAddDialog({ open: false, step: 'choose', isSub: null, mainSection: '', key: '', value: '' });
+                          const valueToAdd = addDialog.value;
+                          setConfirmDialog({
+                            open: true,
+                            title: 'Confirm add',
+                            message: `Add new row "${keyToAdd}" with value "${valueToAdd}"?`,
+                            onConfirm: async () => {
+                              const payload = { Specification: keyToAdd, "Product Name (Market Facing)": keyToAdd, [columnKey]: valueToAdd };
+                              try { await api.post('/api/specs/row', payload); } catch (err) { console.error('Failed to persist row:', err); alert('Failed to save to DB. Showing locally only.'); }
+                              const newObj = { objectIndex: ((data.related?.length) || 0) + 1, fields: { [keyToAdd]: valueToAdd }, allFields: { [keyToAdd]: valueToAdd } };
+                              setData((prev) => ({ ...prev, related: [newObj, ...(prev.related || [])] }));
+                              setAddDialog({ open: false, step: 'choose', isSub: null, mainSection: '', key: '', value: '' });
+                            }
+                          });
                         }}>Add</button>
                       )}
                     </div>
@@ -691,23 +700,47 @@ function VariantDetailBase({ config }) {
                   <span style={{ fontWeight: 600 }}>{updateDialog.mode === "key" ? "New key" : "New value"}</span>
                   <input className="add-input" value={updateDialog.input} onChange={(e) => setUpdateDialog((d) => ({ ...d, input: e.target.value }))} placeholder={updateDialog.mode === "key" ? "Enter new key" : "Enter new value"} />
                 </label>
+                <div style={{ marginTop: 12, paddingTop: 8, borderTop: '1px solid #e5e7eb' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={!!updateDialog.confirmMail} onChange={(e) => setUpdateDialog((d) => ({ ...d, confirmMail: e.target.checked }))} />
+                    <span>Send update via email</span>
+                  </label>
+                  <p style={{ margin: '6px 0 0', color: '#6b7280', fontSize: 12 }}>A confirmation email with before/after values will be sent.</p>
+                </div>
               </div>
             )}
             <div className="compare-modal-footer" style={{ justifyContent: "flex-end", gap: 8 }}>
               <button className="nav-btn" onClick={() => setUpdateDialog({ open: false, step: "choose", mode: null, input: "", rowKeyColumn: null, rowKey: null, objectIndex: null, fieldKey: null, currentValue: "", rowNo: null })}>Cancel</button>
               {updateDialog.step === "input" && (
-                <button className="nav-btn card-update" onClick={async () => {
-                  try {
-                    const { mode, input, rowKeyColumn, rowKey, fieldKey, objectIndex, rowNo } = updateDialog;
-                    if (mode === "value") {
-                      await api.patch("/api/specs/cell", { rowKeyColumn, rowKey, column: columnKey, value: input, rowNo });
-                      setData((prev) => ({ ...prev, related: prev.related.map((o) => o.objectIndex === objectIndex ? { ...o, fields: { ...(o.fields || {}), [fieldKey]: input }, allFields: { ...(o.allFields || {}), [fieldKey]: input } } : o ) }));
-                    } else if (mode === "key") {
-                      await api.patch("/api/specs/cell", { rowKeyColumn, rowKey, column: rowKeyColumn, value: input, rowNo });
-                      setData((prev) => ({ ...prev, related: prev.related.map((o) => { if (o.objectIndex !== objectIndex) return o; const newFields = {}; Object.entries(o.fields || {}).forEach(([k, v]) => { if (k === fieldKey) newFields[input] = v; else newFields[k] = v; }); return { ...o, fields: newFields, allFields: { ...(o.allFields || {}), [rowKeyColumn]: input } }; }) }));
+                <button className="nav-btn card-update" onClick={() => {
+                  const { mode, input, fieldKey, currentValue } = updateDialog;
+                  const summary = mode === 'key' ? `Rename "${fieldKey}" to "${input}"?` : `Change value of "${fieldKey}" from "${currentValue}" to "${input}"?`;
+                  setConfirmDialog({
+                    open: true,
+                    title: 'Confirm update',
+                    message: summary,
+                    onConfirm: async () => {
+                      try {
+                        const { mode, input, rowKeyColumn, rowKey, fieldKey, objectIndex, rowNo, confirmMail } = updateDialog;
+                        if (mode === "value") {
+                          await api.patch("/api/specs/cell", { rowKeyColumn, rowKey, column: columnKey, value: input, rowNo });
+                          setData((prev) => ({ ...prev, related: prev.related.map((o) => o.objectIndex === objectIndex ? { ...o, fields: { ...(o.fields || {}), [fieldKey]: input }, allFields: { ...(o.allFields || {}), [fieldKey]: input } } : o ) }));
+                          if (confirmMail) {
+                            const resp = await api.post('/api/specs/notify-update', { to: 'santosh.kumar@ideaforgetech.com', product: title, updatedBy: (sessionStorage.getItem('role') === 'admin' ? 'admin' : 'user'), change: { type: 'value', rowKeyColumn, rowKey, column: columnKey, before: String(updateDialog.currentValue ?? ''), after: String(input ?? '') } });
+                            if (resp?.data?.previewUrl) { alert(`Email sent (test mode). Preview: ${resp.data.previewUrl}`); } else { alert('Email notification sent.'); }
+                          }
+                        } else if (mode === "key") {
+                          await api.patch("/api/specs/cell", { rowKeyColumn, rowKey, column: rowKeyColumn, value: input, rowNo });
+                          setData((prev) => ({ ...prev, related: prev.related.map((o) => { if (o.objectIndex !== objectIndex) return o; const newFields = {}; Object.entries(o.fields || {}).forEach(([k, v]) => { if (k === fieldKey) newFields[input] = v; else newFields[k] = v; }); return { ...o, fields: newFields, allFields: { ...(o.allFields || {}), [rowKeyColumn]: input } }; }) }));
+                          if (confirmMail) {
+                            const resp = await api.post('/api/specs/notify-update', { to: 'santosh.kumar@ideaforgetech.com', product: title, updatedBy: (sessionStorage.getItem('role') === 'admin' ? 'admin' : 'user'), change: { type: 'key', rowKeyColumn, rowKey, column: rowKeyColumn, before: String(fieldKey ?? ''), after: String(input ?? '') } });
+                            if (resp?.data?.previewUrl) { alert(`Email sent (test mode). Preview: ${resp.data.previewUrl}`); } else { alert('Email notification sent.'); }
+                          }
+                        }
+                        setUpdateDialog({ open: false, step: "choose", mode: null, input: "", rowKeyColumn: null, rowKey: null, objectIndex: null, fieldKey: null, currentValue: "", rowNo: null, confirmMail: false });
+                      } catch (err) { alert("Failed to update."); console.error(err); }
                     }
-                    setUpdateDialog({ open: false, step: "choose", mode: null, input: "", rowKeyColumn: null, rowKey: null, objectIndex: null, fieldKey: null, currentValue: "", rowNo: null });
-                  } catch (err) { alert("Failed to update."); console.error(err); }
+                  });
                 }}>Save</button>
               )}
             </div>
@@ -717,6 +750,18 @@ function VariantDetailBase({ config }) {
 
       <div className="export-bar"><ExportMenu title={`${title} Specifications`} hierarchicalData={hierarchicalData} /></div>
       <footer className="switch-detail-footer"><p>© 2025 Product Dashboard - {title} Product Information</p></footer>
+      {confirmDialog.open && (
+        <div className="compare-modal-backdrop" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 10020 }}>
+          <div className="compare-modal" style={{ maxWidth: 520, position: 'relative', zIndex: 10021 }}>
+            <div className="compare-modal-header"><h3>{confirmDialog.title || 'Confirm action'}</h3></div>
+            <div style={{ padding: 16 }}><p style={{ margin: 0 }}>{confirmDialog.message}</p></div>
+            <div className="compare-modal-footer" style={{ justifyContent: 'flex-end', gap: 8 }}>
+              <button className="nav-btn" onClick={() => setConfirmDialog({ open: false, title: '', message: '', onConfirm: null })}>Cancel</button>
+              <button className="nav-btn card-update" onClick={async () => { const fn = confirmDialog.onConfirm; setConfirmDialog({ open: false, title: '', message: '', onConfirm: null }); if (typeof fn === 'function') { await fn(); } }}>Confirm</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
